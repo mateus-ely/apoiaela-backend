@@ -3,6 +3,7 @@ package br.com.apoiaela.support;
 import br.com.apoiaela.categories.Category;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
@@ -15,63 +16,74 @@ import java.util.UUID;
 
 @Getter
 @Setter
-@NoArgsConstructor
+@NoArgsConstructor @AllArgsConstructor
 @Entity
 @Table(name = "support_programs")
 public class SupportProgram {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id", nullable = false)
-    private Category category;
-
-    @Column(nullable = false, length = 180)
+    @Column(nullable = false, length = 150)
     private String title;
 
-    @Column(nullable = false, length = 180)
+    @Column(nullable = false, length = 150)
     private String institution;
 
-    @Column(columnDefinition = "TEXT")
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private SupportType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Category category;
+
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "item_type", nullable = false)
-    private SupportItemType itemType;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "coverage_type", nullable = false)
+    @Column(nullable = false)
     private CoverageType coverageType;
 
-    @Column(length = 120)
+    @Column(length = 100)
     private String city;
 
-    @Column(length = 2)
-    private String state;
-
-    @Column(name = "eligibility_criteria", columnDefinition = "TEXT")
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String eligibilityCriteria;
 
-    @Column(name = "access_instructions", columnDefinition = "TEXT")
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String accessInstructions;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "contact_type", nullable = false)
-    private ContactType contactType;
+    @Column(length = 20)
+    private String phone;
 
-    @Column(name = "contact_value", nullable = false, length = 255)
-    private String contactValue;
+    @Column(length = 20)
+    private String whatsapp;
+
+    @Column(length = 150)
+    private String email;
+
+    @Column(length = 500)
+    private String website;
 
     @Column(nullable = false)
-    private Boolean active = true;
+    private boolean active = true;
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at")
+    @Column(nullable = false)
     private LocalDateTime updatedAt;
+
+    @PrePersist
+    public void prePersist() {
+        createdAt = LocalDateTime.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    public void preUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
 }

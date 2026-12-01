@@ -52,8 +52,8 @@ public class SupportProgram {
     @Column(nullable = false)
     private SupportType type;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
     @Column(nullable = false, columnDefinition = "TEXT")
@@ -106,6 +106,7 @@ public class SupportProgram {
     public void preUpdate() {
         updatedAt = LocalDateTime.now();
     }
+<<<<<<< HEAD
 
     public Long getId() {
         return id;
@@ -306,3 +307,6 @@ public class SupportProgram {
     }
 }
 >>>>>>> ebba2f8 (fix - adjust for pr)
+=======
+}
+>>>>>>> df4cd4f (test - add domain persistence tests)

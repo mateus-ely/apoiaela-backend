@@ -1,6 +1,7 @@
 package br.com.apoiaela.offers;
 
 import br.com.apoiaela.categories.Category;
+import br.com.apoiaela.support.ContactType;
 
 import jakarta.persistence.*;
 import lombok.Getter;

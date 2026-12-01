@@ -35,8 +35,8 @@ public class SupportProgram {
     @Column(nullable = false)
     private SupportType type;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
     @Column(nullable = false, columnDefinition = "TEXT")

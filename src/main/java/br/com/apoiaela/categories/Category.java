@@ -1,6 +1,8 @@
 package br.com.apoiaela.categories;
 
+import br.com.apoiaela.shared.enums.CategoryType;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
@@ -9,7 +11,7 @@ import java.util.UUID;
 
 @Getter
 @Setter
-@NoArgsConstructor
+@NoArgsConstructor @AllArgsConstructor
 @Entity
 @Table(name = "categories")
 public class Category {

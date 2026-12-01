@@ -1,6 +1,6 @@
 package br.com.apoiaela.support;
 
-public enum SupportItemType {
+public enum SupportType {
     FREE_PROGRAM,
     OFFICIAL_CHANNEL
 }

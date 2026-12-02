@@ -1,7 +1,5 @@
 package br.com.apoiaela.support;
 
-import br.com.apoiaela.categories.Category;
-
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -20,6 +18,7 @@ import java.util.UUID;
 @Table(name = "support_programs")
 public class SupportProgram {
 
+    @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
@@ -38,7 +37,7 @@ public class SupportProgram {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "item_type", nullable = false)
-    private SupportItemType itemType;
+    private SupportType itemType;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "coverage_type", nullable = false)

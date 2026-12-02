@@ -80,3 +80,21 @@ src/main/java/br/com/apoiaela/
 - **Nomes de pastas, classes e mensagens de commit em inglês.**
 - **O banco é compartilhado.** Como o projeto usa `ddl-auto=update`, qualquer mudança numa entidade altera as tabelas para todos. Avise no grupo antes de mexer em entidades.
 - O front-end liberado no CORS por padrão é o `http://localhost:5173`. Se o de vocês rodar em outra porta, ajuste em `config/CorsConfig.java`.
+
+## Executar com Docker
+
+O Docker Compose inicia somente o backend. O banco permanece no Supabase; configure as variáveis de conexão no arquivo `.env` local, sem versionar credenciais:
+
+```properties
+DB_URL=jdbc:postgresql://<host-do-supabase>:5432/postgres?sslmode=require
+DB_USERNAME=<usuario-do-banco>
+DB_PASSWORD=<senha-do-banco>
+```
+
+Use o host, a porta e o usuário fornecidos pelas configurações de conexão do Supabase. Em seguida, construa a imagem e inicie a API:
+
+```bash
+docker compose up --build
+```
+
+A API ficará disponível em `http://localhost:8080`. Para encerrar, pressione `Ctrl+C` e execute `docker compose down`.

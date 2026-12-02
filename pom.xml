@@ -80,12 +80,15 @@
         </dependency>
 
         <dependency>
+<<<<<<< HEAD
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
         
 
+=======
+>>>>>>> df4cd4fd360a1965e9621a11aec99f1509c61a31
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <version>1.18.48</version>

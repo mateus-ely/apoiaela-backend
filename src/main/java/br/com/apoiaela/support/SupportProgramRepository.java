@@ -1,5 +1,44 @@
+
 package br.com.apoiaela.support;
 
-public interface SupportProgramRepository {
+import br.com.apoiaela.shared.enums.Category;
+import br.com.apoiaela.support.enums.CoverageType;
+import br.com.apoiaela.support.enums.SupportType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface SupportProgramRepository
+        extends JpaRepository<SupportProgram, Long> {
+
+    List<SupportProgram> findAllByActiveTrue();
+
+    Optional<SupportProgram> findByIdAndActiveTrue(Long id);
+
+    @Query("""
+            SELECT sp FROM SupportProgram sp
+            WHERE sp.active = true
+            AND (:category IS NULL OR sp.category = :category)
+            AND (
+                :city IS NULL
+                OR LOWER(sp.city) = LOWER(:city)
+                OR (
+                    sp.coverageType = :nationalCoverage
+                    AND sp.type = :officialType
+                )
+            )
+            ORDER BY sp.title ASC
+            """)
+    List<SupportProgram> findActiveWithFilters(
+            @Param("category") Category category,
+            @Param("city") String city,
+            @Param("nationalCoverage") CoverageType nationalCoverage,
+            @Param("officialType") SupportType officialType
+    );
 }
+

@@ -23,9 +23,9 @@ public interface SupportProgramRepository
     @Query("""
             SELECT sp FROM SupportProgram sp
             WHERE sp.active = true
-            AND (:category IS NULL OR sp.category = :category)
+            AND (CAST(:category AS String) IS NULL OR sp.category = :category)
             AND (
-                :city IS NULL
+                CAST(:city AS String) IS NULL
                 OR LOWER(sp.city) = LOWER(:city)
                 OR (
                     sp.coverageType = :nationalCoverage

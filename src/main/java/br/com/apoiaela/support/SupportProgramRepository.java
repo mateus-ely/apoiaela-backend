@@ -26,7 +26,7 @@ public interface SupportProgramRepository
             AND (CAST(:category AS String) IS NULL OR sp.category = :category)
             AND (
                 CAST(:city AS String) IS NULL
-                OR LOWER(sp.city) = LOWER(:city)
+                OR LOWER(sp.city) = LOWER(CAST(:city AS String))
                 OR (
                     sp.coverageType = :nationalCoverage
                     AND sp.type = :officialType

@@ -127,6 +127,74 @@ class PublicOfferCatalogIntegrationTest {
     }
 
     @Test
+    void detalheDeServicoEPublicoEExclusivoDeServicosPublicados()
+            throws Exception {
+        Offer service = saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Servico para detalhe", Category.LEGAL, "Canoas",
+                true, false, true, OfferStatus.APPROVED);
+        Offer job = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga fora do detalhe de servico", Category.EMPLOYMENT, "Canoas",
+                true, false, true, OfferStatus.APPROVED);
+        Offer inactive = saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Servico inativo para detalhe", Category.LEGAL, "Canoas",
+                false, false, true, OfferStatus.APPROVED);
+        Offer hidden = saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Servico oculto para detalhe", Category.LEGAL, "Canoas",
+                true, true, true, OfferStatus.APPROVED);
+        Offer unpublished = saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Servico nao publicado para detalhe", Category.LEGAL, "Canoas",
+                true, false, false, OfferStatus.APPROVED);
+        Offer pending = saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Servico pendente para detalhe", Category.LEGAL, "Canoas",
+                true, false, true, OfferStatus.PENDING);
+
+        SupportProgram supportWithoutMatchingOffer = supportRepository.save(supportProgram());
+        for (int suffix = 1;
+             offerRepository.existsById(supportWithoutMatchingOffer.getId());
+             suffix++) {
+            supportWithoutMatchingOffer = supportRepository.save(supportProgram(
+                    "Canal SUPPORT separado " + suffix));
+        }
+
+        mockMvc.perform(get("/api/offers/services/{id}", service.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(service.getId()))
+                .andExpect(jsonPath("$.offerType").value("SERVICE"))
+                .andExpect(jsonPath("$.category").value("LEGAL"))
+                .andExpect(jsonPath("$.title").value("Servico para detalhe"))
+                .andExpect(jsonPath("$.description").value("Catalog integration test entry"))
+                .andExpect(jsonPath("$.providerName").value("Servico para detalhe provider"))
+                .andExpect(jsonPath("$.city").value("Canoas"))
+                .andExpect(jsonPath("$.state").value("RS"))
+                .andExpect(jsonPath("$.modality").value("IN_PERSON"))
+                .andExpect(jsonPath("$.contactType").value("WHATSAPP"))
+                .andExpect(jsonPath("$.contactValue").value("+5551999999999"))
+                .andExpect(jsonPath("$.account").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.active").doesNotExist())
+                .andExpect(jsonPath("$.status").doesNotExist())
+                .andExpect(jsonPath("$.publishedVersion").doesNotExist())
+                .andExpect(jsonPath("$.versions").doesNotExist());
+
+        for (Offer unavailable : List.of(job, inactive, hidden, unpublished, pending)) {
+            mockMvc.perform(get("/api/offers/services/{id}", unavailable.getId()))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(get("/api/offers/services/{id}", supportWithoutMatchingOffer.getId()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/offers/services/{id}", Long.MAX_VALUE))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void detalheDeServicoRejeitaIdentificadoresInvalidos() throws Exception {
+        mockMvc.perform(get("/api/offers/services/{id}", 0))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/offers/services/{id}", "not-a-number"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void detalhesPublicosNaoRetornamOfertasInativasOcultasPendentesOuNaoPublicadas()
             throws Exception {
         Offer inactive = saveOffer(AccountType.COMPANY, OfferType.JOB,
@@ -311,8 +379,12 @@ class PublicOfferCatalogIntegrationTest {
     }
 
     private SupportProgram supportProgram() {
+        return supportProgram("Canal SUPPORT");
+    }
+
+    private SupportProgram supportProgram(String title) {
         SupportProgram support = new SupportProgram();
-        support.setTitle("Canal SUPPORT");
+        support.setTitle(title);
         support.setInstitution("Public institution");
         support.setType(SupportType.OFFICIAL_CHANNEL);
         support.setCategory(Category.LEGAL);

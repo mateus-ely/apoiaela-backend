@@ -38,12 +38,14 @@ public interface OfferRepository extends JpaRepository<Offer, Long> {
             JOIN FETCH o.account a
             JOIN FETCH o.publishedVersion pv
             WHERE o.id = :id
+              AND (:type IS NULL OR o.offerType = :type)
               AND o.active = true
               AND o.hideDuringReview = false
               AND pv.status = :approved
             """)
     Optional<Offer> findPublicById(
             @Param("id") Long id,
+            @Param("type") OfferType type,
             @Param("approved") OfferStatus approved
     );
 

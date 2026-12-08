@@ -51,7 +51,7 @@ class OfferRepositoryTest {
         Account company = account(AccountType.COMPANY, "Empresa");
         Offer service = offer(professional, OfferType.SERVICE, "Apoio jurídico", "Canoas", "RS",
                 OfferStatus.APPROVED, true, false);
-        offer(company, OfferType.JOB, "Vaga remota", null, null,
+        Offer job = offer(company, OfferType.JOB, "Vaga remota", null, null,
                 OfferStatus.APPROVED, true, false, Modality.REMOTE);
         offer(professional, OfferType.SERVICE, "Pendente", "Canoas", "RS",
                 OfferStatus.PENDING, true, false);
@@ -84,7 +84,10 @@ class OfferRepositoryTest {
         );
         assertEquals(List.of("Apoio jurídico"),
                 filtered.stream().map(offer -> offer.getPublishedVersion().getTitle()).toList());
-        assertTrue(offerRepository.findPublicById(service.getId(), OfferStatus.APPROVED).isPresent());
+        assertTrue(offerRepository.findPublicById(
+                service.getId(), OfferType.SERVICE, OfferStatus.APPROVED).isPresent());
+        assertTrue(offerRepository.findPublicById(
+                job.getId(), OfferType.SERVICE, OfferStatus.APPROVED).isEmpty());
         assertEquals(List.of("Pendente"), versionRepository.findVersionsForReview(OfferStatus.PENDING)
                 .stream().map(OfferVersion::getTitle).toList());
     }
@@ -95,8 +98,10 @@ class OfferRepositoryTest {
         Offer hidden = offer(professional, OfferType.SERVICE, "Oculta", "Canoas", "RS",
                 OfferStatus.APPROVED, true, true);
 
-        assertTrue(offerRepository.findPublicById(hidden.getId(), OfferStatus.APPROVED).isEmpty());
-        assertTrue(offerRepository.findPublicById(999L, OfferStatus.APPROVED).isEmpty());
+        assertTrue(offerRepository.findPublicById(
+                hidden.getId(), OfferType.SERVICE, OfferStatus.APPROVED).isEmpty());
+        assertTrue(offerRepository.findPublicById(
+                999L, OfferType.SERVICE, OfferStatus.APPROVED).isEmpty());
     }
 
     private Account account(AccountType type, String name) {

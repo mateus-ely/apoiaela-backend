@@ -51,9 +51,20 @@ public class OfferService {
     }
 
     public OfferResponseDTO findPublicById(Long id) {
-        Offer offer = offerRepository.findPublicById(id, OfferStatus.APPROVED)
+        Offer offer = offerRepository.findPublicById(id, null, OfferStatus.APPROVED)
                 .orElseThrow(() -> notFound("Offer not found"));
         return toResponseDTO(offer);
+    }
+
+    public OfferResponseDTO findPublicServiceById(Long id) {
+        if (id == null || id < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Service id must be positive");
+        }
+        Offer serviceOffer = offerRepository.findPublicById(
+                        id, OfferType.SERVICE, OfferStatus.APPROVED
+                )
+                .orElseThrow(() -> notFound("Service not found"));
+        return toResponseDTO(serviceOffer);
     }
 
     public List<OwnerOfferDTO> findMine(Long accountId) {

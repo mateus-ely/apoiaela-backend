@@ -164,9 +164,51 @@ class OfferServiceTest {
         when(offerRepository.findPublicOffers(null, null, null, OfferStatus.APPROVED)).thenReturn(List.of());
         assertTrue(service.findPublicOffers(null, null, " ").isEmpty());
 
-        when(offerRepository.findPublicById(999L, OfferStatus.APPROVED)).thenReturn(Optional.empty());
+        when(offerRepository.findPublicById(999L, null, OfferStatus.APPROVED)).thenReturn(Optional.empty());
         var exception = assertThrows(ResponseStatusException.class, () -> service.findPublicById(999L));
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    }
+
+    @Test
+    void publicServiceDetailsRejectNonPositiveIds() {
+        var exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.findPublicServiceById(0L)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verifyNoInteractions(offerRepository);
+    }
+
+    @Test
+    void publicServiceDetailsRequireServiceTypeAndApprovedPublication() {
+        Account provider = account(AccountType.PROFESSIONAL);
+        Offer offer = new Offer();
+        offer.setId(42L);
+        offer.setAccount(provider);
+        offer.setOfferType(OfferType.SERVICE);
+
+        OfferVersion version = new OfferVersion();
+        version.setCategory(Category.LEGAL);
+        version.setTitle("Legal consultation");
+        version.setDescription("Public service description");
+        version.setCity("Canoas");
+        version.setState("RS");
+        version.setModality(Modality.IN_PERSON);
+        version.setContactType(ContactType.EMAIL);
+        version.setContactValue("contact@example.org");
+        offer.setPublishedVersion(version);
+
+        when(offerRepository.findPublicById(42L, OfferType.SERVICE, OfferStatus.APPROVED))
+                .thenReturn(Optional.of(offer));
+
+        var details = service.findPublicServiceById(42L);
+
+        assertEquals(42L, details.id());
+        assertEquals(OfferType.SERVICE, details.offerType());
+        assertEquals("Legal consultation", details.title());
+        assertEquals("Provider", details.providerName());
+        verify(offerRepository).findPublicById(42L, OfferType.SERVICE, OfferStatus.APPROVED);
     }
 
     private Account account(AccountType accountType) {

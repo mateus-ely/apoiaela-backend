@@ -52,6 +52,11 @@ public class OfferController {
         return service.findPublicById(id);
     }
 
+    @GetMapping("/services/{id}")
+    public OfferResponseDTO findPublicServiceById(@PathVariable Long id) {
+        return service.findPublicServiceById(id);
+    }
+
     @PostMapping
     public ResponseEntity<OwnerOfferDTO> submit(
             @Valid @RequestBody OfferSubmissionRequest request,

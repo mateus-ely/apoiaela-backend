@@ -1,7 +1,9 @@
 package br.com.apoiaela.support;
 
+import br.com.apoiaela.accounts.AccountService;
 import br.com.apoiaela.config.SecurityConfig;
 import br.com.apoiaela.shared.enums.Category;
+import br.com.apoiaela.support.dto.SupportProgramRequestDTO;
 import br.com.apoiaela.support.dto.SupportProgramResponseDTO;
 import br.com.apoiaela.support.dto.SupportProgramSummaryDTO;
 import br.com.apoiaela.support.enums.CoverageType;
@@ -19,7 +21,10 @@ import java.util.List;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(SupportProgramController.class)
@@ -31,6 +36,9 @@ class SupportProgramControllerTest {
 
     @MockitoBean
     private SupportProgramService service;
+
+    @MockitoBean
+    private AccountService accountService;
 
     @Test
     void listaApoiosSemLoginComFiltros() throws Exception {
@@ -121,5 +129,38 @@ class SupportProgramControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(service).findById(999L);
+    }
+
+    @Test
+    void somenteAdministradorPodeCriarApoioGratuito() throws Exception {
+        mockMvc.perform(post("/api/support")
+                        .with(user("provider").roles("PROFESSIONAL"))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+
+        var response = new SupportProgramResponseDTO(
+                2L, "Apoio local", "Instituição", SupportType.FREE_PROGRAM, Category.LEGAL,
+                "Descrição", CoverageType.MUNICIPAL, "Canoas", "Critérios", "Como acessar",
+                null, null, null, "https://example.org"
+        );
+        when(service.create(org.mockito.ArgumentMatchers.any(SupportProgramRequestDTO.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/support")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("""
+                                {"title":"Apoio local", "institution":"Instituição",
+                                 "type":"FREE_PROGRAM", "category":"LEGAL", "description":"Descrição",
+                                 "coverageType":"MUNICIPAL", "city":"Canoas",
+                                 "eligibilityCriteria":"Critérios", "accessInstructions":"Como acessar",
+                                 "website":"https://example.org"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(2))
+                .andExpect(jsonPath("$.type").value("FREE_PROGRAM"));
     }
 }

@@ -3,26 +3,79 @@ package br.com.apoiaela.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import br.com.apoiaela.accounts.AccountService;
 
 @Configuration
 public class SecurityConfig {
 
 	@Bean
-	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	public SecurityContextRepository securityContextRepository() {
+		return new HttpSessionSecurityContextRepository();
+	}
+
+	@Bean
+	public SecurityFilterChain securityFilterChain(
+			HttpSecurity http,
+			SecurityContextRepository securityContextRepository
+	) throws Exception {
 		http
-			.csrf(csrf -> csrf.disable())
+			.csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
 			.cors(Customizer.withDefaults())
-			.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+			.securityContext(context -> context.securityContextRepository(securityContextRepository))
+			.exceptionHandling(errors -> errors
+				.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+			.authorizeHttpRequests(auth -> auth
+				.requestMatchers("/error", "/api/auth/csrf", "/api/auth/login").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/accounts").permitAll()
+				.requestMatchers("/api/accounts/me").authenticated()
+				.requestMatchers("/api/auth/logout").authenticated()
+				.requestMatchers("/api/offers/mine", "/api/offers/mine/**")
+					.hasAnyRole("PROFESSIONAL", "NGO", "COMPANY")
+				.requestMatchers("/api/admin/**").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.GET, "/api/support/**", "/api/offers/**").permitAll()
+				.requestMatchers("/api/support/**").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.POST, "/api/offers/**")
+					.hasAnyRole("PROFESSIONAL", "NGO", "COMPANY")
+				.requestMatchers(HttpMethod.PUT, "/api/offers/**")
+					.hasAnyRole("PROFESSIONAL", "NGO", "COMPANY")
+				.requestMatchers(HttpMethod.DELETE, "/api/offers/**")
+					.hasAnyRole("PROFESSIONAL", "NGO", "COMPANY")
+				.anyRequest().denyAll());
 		return http.build();
 	}
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
 		return new BCryptPasswordEncoder();
+	}
+
+	@Bean
+	public AuthenticationProvider accountAuthenticationProvider(
+			AccountService accountService,
+			PasswordEncoder passwordEncoder
+	) {
+		DaoAuthenticationProvider provider = new DaoAuthenticationProvider(accountService);
+		provider.setPasswordEncoder(passwordEncoder);
+		return provider;
+	}
+
+	@Bean
+	public AuthenticationManager authenticationManager(AuthenticationProvider accountAuthenticationProvider) {
+		return new ProviderManager(accountAuthenticationProvider);
 	}
 
 }

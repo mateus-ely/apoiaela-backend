@@ -69,6 +69,12 @@ No painel do Supabase, clique em **Connect** para ver os dados de conexão. Use 
 
 A API sobe em `http://localhost:8080`. Quando aparecer `Started ApoiaelaBackendApplication` no console, está funcionando.
 
+## Provisionamento de ADMIN
+
+O cadastro público não cria contas ADMIN. Para provisionar a conta inicial, configure `ADMIN_BOOTSTRAP_ENABLED=true`, `ADMIN_BOOTSTRAP_NAME`, `ADMIN_BOOTSTRAP_EMAIL` e `ADMIN_BOOTSTRAP_PASSWORD` no ambiente do servidor ou no `.env` local, então inicie a aplicação. Use uma senha forte e exclusiva. Uma conta nova será criada com a senha armazenada com hash. Para promover uma conta existente, o e-mail deve corresponder e a senha configurada deve ser a senha atual dessa conta. Desative o bootstrap (`ADMIN_BOOTSTRAP_ENABLED=false`) após o provisionamento. O processo é idempotente para uma conta que já seja ADMIN e não registra senhas nos logs.
+
+Não configure esses valores em arquivos versionados nem os envie ao frontend.
+
 ## API
 
 As rotas públicas não exigem login. Para as rotas privadas, use sessão HTTP. Como a API mantém a proteção CSRF, o cliente deve chamar `GET /api/auth/csrf` e enviar o token retornado no cabeçalho indicado no campo `headerName` (atualmente `X-CSRF-TOKEN`) nas requisições `POST`, `PUT` e `DELETE`. No navegador, envie também os cookies (`credentials: "include"`).

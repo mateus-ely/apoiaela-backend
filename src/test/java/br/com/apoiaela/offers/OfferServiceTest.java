@@ -74,6 +74,36 @@ class OfferServiceTest {
     }
 
     @Test
+    void companyCanSubmitJobVacancy() {
+        Account company = account(AccountType.COMPANY);
+        when(accountRepository.findById(7L)).thenReturn(Optional.of(company));
+        when(offerRepository.save(any(Offer.class))).thenAnswer(invocation -> {
+            Offer offer = invocation.getArgument(0);
+            offer.setId(23L);
+            return offer;
+        });
+        when(versionRepository.save(any(OfferVersion.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var created = service.submit(serviceRequest(OfferType.JOB), new AccountPrincipal(company));
+
+        assertEquals(23L, created.id());
+        assertEquals(OfferType.JOB, created.offerType());
+        assertEquals(OfferStatus.PENDING, created.status());
+    }
+
+    @Test
+    void adminCannotSubmitAnOfferThroughTheOfferService() {
+        Account admin = account(AccountType.ADMIN);
+        when(accountRepository.findById(7L)).thenReturn(Optional.of(admin));
+
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service.submit(serviceRequest(OfferType.SERVICE), new AccountPrincipal(admin)));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verifyNoInteractions(offerRepository, versionRepository);
+    }
+
+    @Test
     void jobRequiresCompanyRequirementsAndExternalApplicationChannel() {
         Account company = account(AccountType.COMPANY);
         when(accountRepository.findById(7L)).thenReturn(Optional.of(company));
@@ -139,6 +169,44 @@ class OfferServiceTest {
         assertTrue(response.hideDuringReview());
         assertEquals(3, response.versionNumber());
         assertTrue(offer.getHideDuringReview());
+    }
+
+    @Test
+    void editDoesNotAllowAnotherAccountToChangeAnOffer() {
+        Account owner = account(AccountType.NGO);
+        owner.setId(8L);
+        Offer offer = new Offer();
+        offer.setId(31L);
+        offer.setAccount(owner);
+        offer.setOfferType(OfferType.SERVICE);
+        offer.setActive(true);
+        when(offerRepository.findById(31L)).thenReturn(Optional.of(offer));
+
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service.edit(31L, serviceRequest(OfferType.SERVICE), 7L));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(offerRepository, never()).save(any());
+        verifyNoInteractions(versionRepository);
+    }
+
+    @Test
+    void deactivateDoesNotAllowAnotherAccountToChangeOfferOwnershipOrStatus() {
+        Account owner = account(AccountType.COMPANY);
+        owner.setId(8L);
+        Offer offer = new Offer();
+        offer.setId(32L);
+        offer.setAccount(owner);
+        offer.setOfferType(OfferType.JOB);
+        offer.setActive(true);
+        when(offerRepository.findById(32L)).thenReturn(Optional.of(offer));
+
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service.deactivate(32L, 7L));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertTrue(offer.getActive());
+        verify(offerRepository, never()).save(any());
     }
 
     @Test

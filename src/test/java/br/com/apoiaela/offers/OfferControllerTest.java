@@ -65,6 +65,16 @@ class OfferControllerTest {
     }
 
     @Test
+    void administratorCannotUseOffererSubmissionRoute() throws Exception {
+        mockMvc.perform(post("/api/offers")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void authenticatedOffererCanSubmitAServiceAndReceivesPendingStatus() throws Exception {
         Account account = account();
         when(service.submit(any(), any())).thenReturn(

@@ -36,4 +36,18 @@ class AccountRepositoryTest {
         assertEquals(account.getId(), repository.findByEmailIgnoreCase("Ana@Example.Org")
                 .orElseThrow().getId());
     }
+
+    @Test
+    void persistsTheExistingAdminAccountType() {
+        Account account = new Account();
+        account.setName("Administrator");
+        account.setEmail("admin@example.org");
+        account.setPasswordHash("hash");
+        account.setAccountType(AccountType.ADMIN);
+        account.setActive(true);
+
+        Account saved = repository.saveAndFlush(account);
+
+        assertEquals(AccountType.ADMIN, repository.findById(saved.getId()).orElseThrow().getAccountType());
+    }
 }

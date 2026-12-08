@@ -12,8 +12,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -61,6 +63,7 @@ class AuthFlowIntegrationTest {
                         .content("{\"email\":\"ANA@example.org\",\"password\":\"secret-password\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("ana@example.org"))
+                .andExpect(jsonPath("$.accountType").value("PROFESSIONAL"))
                 .andReturn();
 
         MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
@@ -84,5 +87,68 @@ class AuthFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"missing@example.org\",\"password\":\"wrong\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void publicRegistrationAcceptsOnlyNonAdminAccountTypes() throws Exception {
+        for (AccountType accountType : new AccountType[]{
+                AccountType.PROFESSIONAL, AccountType.NGO, AccountType.COMPANY
+        }) {
+            mockMvc.perform(post("/api/accounts")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"name":"Public user","email":"%s@example.org",
+                                     "password":"secret-password","accountType":"%s"}
+                                    """.formatted(accountType.name().toLowerCase(), accountType.name())))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.accountType").value(accountType.name()));
+        }
+
+        mockMvc.perform(post("/api/accounts")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Attempted admin","email":"admin@example.org",
+                                 "password":"secret-password","accountType":"ADMIN"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void accountTypeRestrictsAdministrativeEndpointsAndAccountProfileCannotBeChanged() throws Exception {
+        mockMvc.perform(get("/api/admin/reviews/pending"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/admin/reviews/pending")
+                        .with(user("professional").roles("PROFESSIONAL")))
+                .andExpect(status().isForbidden());
+
+        Account admin = new Account();
+        admin.setName("Administrator");
+        admin.setEmail("admin@example.org");
+        admin.setPasswordHash(passwordEncoder.encode("secret-password"));
+        admin.setAccountType(AccountType.ADMIN);
+        admin.setActive(true);
+        accountRepository.saveAndFlush(admin);
+
+        var login = mockMvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@example.org\",\"password\":\"secret-password\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountType").value("ADMIN"))
+                .andReturn();
+        MockHttpSession adminSession = (MockHttpSession) login.getRequest().getSession(false);
+
+        mockMvc.perform(get("/api/admin/reviews/pending").session(adminSession))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/accounts/me")
+                        .with(user("professional").roles("PROFESSIONAL"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountType\":\"ADMIN\"}"))
+                .andExpect(status().isMethodNotAllowed());
     }
 }

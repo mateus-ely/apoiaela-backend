@@ -33,5 +33,6 @@ class EnvironmentConfigurationTest {
                 environment.getProperty("app.jwt.secret"));
         assertEquals("http://localhost:5173",
                 environment.getProperty("CORS_ALLOWED_ORIGINS"));
+        assertEquals("false", environment.getProperty("app.admin.bootstrap.enabled"));
     }
 }

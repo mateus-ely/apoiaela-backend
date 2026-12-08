@@ -23,7 +23,10 @@ public interface OfferRepository extends JpaRepository<Offer, Long> {
               AND pv.status = :approved
               AND (:type IS NULL OR o.offerType = :type)
               AND (:category IS NULL OR pv.category = :category)
-              AND (:city IS NULL OR LOWER(pv.city) = LOWER(:city))
+              AND (
+                  CAST(:city AS String) IS NULL
+                  OR LOWER(pv.city) = LOWER(CAST(:city AS String))
+              )
             ORDER BY pv.title ASC
             """)
     List<Offer> findPublicOffers(

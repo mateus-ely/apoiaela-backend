@@ -21,6 +21,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -88,6 +90,62 @@ class PublicOfferCatalogIntegrationTest {
                 .andExpect(jsonPath("$[0].title").value("Apoio legal"))
                 .andExpect(jsonPath("$[1].offerType").value("JOB"))
                 .andExpect(jsonPath("$[1].title").value("Vaga de emprego"));
+    }
+
+    @Test
+    void detalhesPublicosRetornamServicosEVagasSemExporDadosInternos()
+            throws Exception {
+        Offer service = saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Detalhe publico de servico", Category.LEGAL, "Canoas",
+                true, false, true, OfferStatus.APPROVED);
+        Offer job = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Detalhe publico de vaga", Category.EMPLOYMENT, "Porto Alegre",
+                true, false, true, OfferStatus.APPROVED);
+
+        mockMvc.perform(get("/api/offers/{id}", service.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offerType").value("SERVICE"))
+                .andExpect(jsonPath("$.title").value("Detalhe publico de servico"))
+                .andExpect(jsonPath("$.description").value("Catalog integration test entry"))
+                .andExpect(jsonPath("$.contactValue").value("+5551999999999"))
+                .andExpect(jsonPath("$.account").doesNotExist())
+                .andExpect(jsonPath("$.versions").doesNotExist())
+                .andExpect(jsonPath("$.active").doesNotExist())
+                .andExpect(jsonPath("$.hideDuringReview").doesNotExist())
+                .andExpect(jsonPath("$.status").doesNotExist());
+
+        mockMvc.perform(get("/api/offers/{id}", job.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offerType").value("JOB"))
+                .andExpect(jsonPath("$.title").value("Detalhe publico de vaga"))
+                .andExpect(jsonPath("$.requirements").doesNotExist())
+                .andExpect(jsonPath("$.account").doesNotExist())
+                .andExpect(jsonPath("$.versions").doesNotExist())
+                .andExpect(jsonPath("$.active").doesNotExist())
+                .andExpect(jsonPath("$.hideDuringReview").doesNotExist())
+                .andExpect(jsonPath("$.status").doesNotExist());
+    }
+
+    @Test
+    void detalhesPublicosNaoRetornamOfertasInativasOcultasPendentesOuNaoPublicadas()
+            throws Exception {
+        Offer inactive = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Detalhe de vaga inativa", Category.EMPLOYMENT, "Canoas",
+                false, false, true, OfferStatus.APPROVED);
+        Offer hidden = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Detalhe de vaga oculta", Category.EMPLOYMENT, "Canoas",
+                true, true, true, OfferStatus.APPROVED);
+        Offer pending = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Detalhe de vaga pendente", Category.EMPLOYMENT, "Canoas",
+                true, false, true, OfferStatus.PENDING);
+        Offer unpublished = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Detalhe de vaga nao publicada", Category.EMPLOYMENT, "Canoas",
+                true, false, false, OfferStatus.APPROVED);
+
+        for (Offer offer : List.of(inactive, hidden, pending, unpublished)) {
+            mockMvc.perform(get("/api/offers/{id}", offer.getId()))
+                    .andExpect(status().isNotFound());
+        }
     }
 
     @Test

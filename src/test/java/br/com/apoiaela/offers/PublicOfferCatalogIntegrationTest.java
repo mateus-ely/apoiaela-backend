@@ -128,6 +128,64 @@ class PublicOfferCatalogIntegrationTest {
     }
 
     @Test
+    void filtrosDeVagasPorCategoriaECidadeSaoCombinadosESomenteRetornamVagasAtivasPublicadas()
+            throws Exception {
+        saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga de emprego em Canoas", Category.EMPLOYMENT, "Canoas",
+                true, false, true, OfferStatus.APPROVED);
+        saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga inativa", Category.EMPLOYMENT, "Canoas",
+                false, false, true, OfferStatus.APPROVED);
+        saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga oculta", Category.EMPLOYMENT, "Canoas",
+                true, true, true, OfferStatus.APPROVED);
+        saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga nao publicada", Category.EMPLOYMENT, "Canoas",
+                true, false, false, OfferStatus.APPROVED);
+        saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga pendente", Category.EMPLOYMENT, "Canoas",
+                true, false, true, OfferStatus.PENDING);
+        saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Servico na categoria de vagas", Category.EMPLOYMENT,
+                "Porto Alegre", true, false, true, OfferStatus.APPROVED);
+
+        mockMvc.perform(get("/api/offers")
+                        .param("type", "JOB")
+                        .param("category", "EMPLOYMENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+
+        mockMvc.perform(get("/api/offers")
+                        .param("type", "JOB")
+                        .param("city", "Porto Alegre"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].offerType").value("JOB"))
+                .andExpect(jsonPath("$[0].title").value("Vaga de emprego"));
+
+        mockMvc.perform(get("/api/offers")
+                        .param("type", "JOB")
+                        .param("category", "EMPLOYMENT")
+                        .param("city", "Porto Alegre"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].offerType").value("JOB"))
+                .andExpect(jsonPath("$[0].title").value("Vaga de emprego"));
+
+        mockMvc.perform(get("/api/offers")
+                        .param("type", "JOB")
+                        .param("city", "Pelotas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(get("/api/offers")
+                        .param("type", "JOB")
+                        .param("category", "LEGAL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
     void consultaSemCorrespondenciasRetornaListaVazia() throws Exception {
         mockMvc.perform(get("/api/offers")
                         .param("city", "Pelotas"))

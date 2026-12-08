@@ -116,6 +116,52 @@ class SupportNationalChannelsIntegrationTest {
     }
 
     @Test
+    void detalhesPublicosRetornamContatosCadastradosSemInventarCamposAusentes()
+            throws Exception {
+        SupportProgram withContacts = program(
+                "Apoio com contatos", SupportType.FREE_PROGRAM,
+                CoverageType.MUNICIPAL, "Canoas", true
+        );
+        withContacts.setPhone("0800123456");
+        withContacts.setWhatsapp("51999999999");
+        withContacts.setEmail("contato@example.test");
+        withContacts.setWebsite("https://example.test/apoio");
+        withContacts = repository.saveAndFlush(withContacts);
+
+        mockMvc.perform(get("/api/support/{id}", withContacts.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value("0800123456"))
+                .andExpect(jsonPath("$.whatsapp").value("51999999999"))
+                .andExpect(jsonPath("$.email").value("contato@example.test"))
+                .andExpect(jsonPath("$.website").value("https://example.test/apoio"))
+                .andExpect(jsonPath("$.active").doesNotExist())
+                .andExpect(jsonPath("$.createdAt").doesNotExist())
+                .andExpect(jsonPath("$.updatedAt").doesNotExist());
+
+        SupportProgram withoutContacts = repository.saveAndFlush(program(
+                "Apoio sem contatos", SupportType.FREE_PROGRAM,
+                CoverageType.MUNICIPAL, "Canoas", true
+        ));
+
+        mockMvc.perform(get("/api/support/{id}", withoutContacts.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").doesNotExist())
+                .andExpect(jsonPath("$.whatsapp").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.website").doesNotExist());
+
+        SupportProgram inactive = program(
+                "Apoio inativo com contato", SupportType.FREE_PROGRAM,
+                CoverageType.MUNICIPAL, "Canoas", false
+        );
+        inactive.setEmail("restrito@example.test");
+        inactive = repository.saveAndFlush(inactive);
+
+        mockMvc.perform(get("/api/support/{id}", inactive.getId()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void rejeitaCategoriaInvalida() throws Exception {
         mockMvc.perform(get("/api/support")
                         .param("category", "NOT_A_SUPPORT_CATEGORY"))

@@ -93,6 +93,25 @@ class PublicOfferCatalogIntegrationTest {
     @Test
     void filtrosDeTipoCategoriaECidadeRetornamSomenteOfertasCorrespondentes()
             throws Exception {
+        saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Apoio legal em outra cidade", Category.LEGAL, "Porto Alegre",
+                true, false, true, OfferStatus.APPROVED);
+        saveOffer(AccountType.NGO, OfferType.SERVICE,
+                "Apoio de saúde em Canoas", Category.HEALTH, "Canoas",
+                true, false, true, OfferStatus.APPROVED);
+
+        mockMvc.perform(get("/api/offers")
+                        .param("type", "SERVICE")
+                        .param("category", "LEGAL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+
+        mockMvc.perform(get("/api/offers")
+                        .param("type", "SERVICE")
+                        .param("city", "Canoas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+
         mockMvc.perform(get("/api/offers")
                         .param("type", "SERVICE")
                         .param("category", "LEGAL")

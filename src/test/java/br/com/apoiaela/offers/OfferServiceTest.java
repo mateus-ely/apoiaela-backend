@@ -211,6 +211,38 @@ class OfferServiceTest {
         verify(offerRepository).findPublicById(42L, OfferType.SERVICE, OfferStatus.APPROVED);
     }
 
+    @Test
+    void publicVacancyDetailsRequireJobTypeAndApprovedPublication() {
+        Account company = account(AccountType.COMPANY);
+        Offer offer = new Offer();
+        offer.setId(43L);
+        offer.setAccount(company);
+        offer.setOfferType(OfferType.JOB);
+
+        OfferVersion version = new OfferVersion();
+        version.setCategory(Category.EMPLOYMENT);
+        version.setTitle("Support analyst");
+        version.setDescription("Public vacancy description");
+        version.setRequirements("Two years of experience");
+        version.setCity("Porto Alegre");
+        version.setState("RS");
+        version.setModality(Modality.IN_PERSON);
+        version.setContactType(ContactType.EMAIL);
+        version.setContactValue("jobs@example.org");
+        offer.setPublishedVersion(version);
+
+        when(offerRepository.findPublicById(43L, OfferType.JOB, OfferStatus.APPROVED))
+                .thenReturn(Optional.of(offer));
+
+        var details = service.findPublicJobById(43L);
+
+        assertEquals(43L, details.id());
+        assertEquals(OfferType.JOB, details.offerType());
+        assertEquals("Support analyst", details.title());
+        assertEquals("Two years of experience", details.requirements());
+        verify(offerRepository).findPublicById(43L, OfferType.JOB, OfferStatus.APPROVED);
+    }
+
     private Account account(AccountType accountType) {
         Account account = new Account();
         account.setId(7L);

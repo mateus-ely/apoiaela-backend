@@ -85,6 +85,7 @@ As rotas públicas não exigem login. Para as rotas privadas, use sessão HTTP. 
 | `GET /api/offers?type=&category=&city=` | Público | Lista apenas serviços e vagas aprovados, ativos e visíveis. |
 | `GET /api/offers/{id}` | Público | Retorna os detalhes de uma oferta publicada. |
 | `GET /api/offers/services/{id}` | Público | Retorna os detalhes de um serviço publicado; outros tipos ou serviços indisponíveis retornam 404. |
+| `GET /api/offers/jobs/{id}` | Público | Retorna os detalhes de uma vaga publicada; outros tipos ou vagas indisponíveis retornam 404. |
 | `POST /api/offers` | Profissional, ONG ou empresa | Envia um serviço ou vaga para revisão. |
 | `GET /api/offers/mine` | Ofertante autenticado | Consulta status e motivo de correção das próprias ofertas. |
 | `PUT /api/offers/{id}`, `DELETE /api/offers/{id}` | Titular da oferta | Envia uma edição para revisão ou inativa a oferta. |

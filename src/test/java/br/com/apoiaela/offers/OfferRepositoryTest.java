@@ -88,6 +88,8 @@ class OfferRepositoryTest {
                 service.getId(), OfferType.SERVICE, OfferStatus.APPROVED).isPresent());
         assertTrue(offerRepository.findPublicById(
                 job.getId(), OfferType.SERVICE, OfferStatus.APPROVED).isEmpty());
+        assertTrue(offerRepository.findPublicById(
+                job.getId(), OfferType.JOB, OfferStatus.APPROVED).isPresent());
         assertEquals(List.of("Pendente"), versionRepository.findVersionsForReview(OfferStatus.PENDING)
                 .stream().map(OfferVersion::getTitle).toList());
     }

@@ -148,13 +148,7 @@ class PublicOfferCatalogIntegrationTest {
                 "Servico pendente para detalhe", Category.LEGAL, "Canoas",
                 true, false, true, OfferStatus.PENDING);
 
-        SupportProgram supportWithoutMatchingOffer = supportRepository.save(supportProgram());
-        for (int suffix = 1;
-             offerRepository.existsById(supportWithoutMatchingOffer.getId());
-             suffix++) {
-            supportWithoutMatchingOffer = supportRepository.save(supportProgram(
-                    "Canal SUPPORT separado " + suffix));
-        }
+        SupportProgram supportWithoutMatchingOffer = supportWithoutOfferMatch();
 
         mockMvc.perform(get("/api/offers/services/{id}", service.getId()))
                 .andExpect(status().isOk())
@@ -191,6 +185,74 @@ class PublicOfferCatalogIntegrationTest {
         mockMvc.perform(get("/api/offers/services/{id}", 0))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/offers/services/{id}", "not-a-number"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void detalheDeVagaEPublicoEExclusivoDeVagasPublicadas()
+            throws Exception {
+        Offer job = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga para detalhe", Category.EMPLOYMENT, "Porto Alegre",
+                true, false, true, OfferStatus.APPROVED);
+        OfferVersion jobVersion = versionRepository.findById(job.getPublishedVersion().getId())
+                .orElseThrow();
+        jobVersion.setRequirements("Two years of experience");
+        versionRepository.save(jobVersion);
+
+        Offer service = saveOffer(AccountType.PROFESSIONAL, OfferType.SERVICE,
+                "Servico fora do detalhe da vaga", Category.EMPLOYMENT, "Porto Alegre",
+                true, false, true, OfferStatus.APPROVED);
+        Offer inactive = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga inativa para detalhe", Category.EMPLOYMENT, "Canoas",
+                false, false, true, OfferStatus.APPROVED);
+        Offer hidden = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga oculta para detalhe", Category.EMPLOYMENT, "Canoas",
+                true, true, true, OfferStatus.APPROVED);
+        Offer unpublished = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga nao publicada para detalhe", Category.EMPLOYMENT, "Canoas",
+                true, false, false, OfferStatus.APPROVED);
+        Offer pending = saveOffer(AccountType.COMPANY, OfferType.JOB,
+                "Vaga pendente para detalhe", Category.EMPLOYMENT, "Canoas",
+                true, false, true, OfferStatus.PENDING);
+
+        SupportProgram supportWithoutMatchingOffer = supportWithoutOfferMatch();
+
+        mockMvc.perform(get("/api/offers/jobs/{id}", job.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(job.getId()))
+                .andExpect(jsonPath("$.offerType").value("JOB"))
+                .andExpect(jsonPath("$.category").value("EMPLOYMENT"))
+                .andExpect(jsonPath("$.title").value("Vaga para detalhe"))
+                .andExpect(jsonPath("$.description").value("Catalog integration test entry"))
+                .andExpect(jsonPath("$.providerName").value("Vaga para detalhe provider"))
+                .andExpect(jsonPath("$.city").value("Porto Alegre"))
+                .andExpect(jsonPath("$.state").value("RS"))
+                .andExpect(jsonPath("$.modality").value("IN_PERSON"))
+                .andExpect(jsonPath("$.requirements").value("Two years of experience"))
+                .andExpect(jsonPath("$.contactType").value("EMAIL"))
+                .andExpect(jsonPath("$.contactValue").value("jobs@example.test"))
+                .andExpect(jsonPath("$.account").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.active").doesNotExist())
+                .andExpect(jsonPath("$.status").doesNotExist())
+                .andExpect(jsonPath("$.publishedVersion").doesNotExist())
+                .andExpect(jsonPath("$.versions").doesNotExist());
+
+        for (Offer unavailable : List.of(service, inactive, hidden, unpublished, pending)) {
+            mockMvc.perform(get("/api/offers/jobs/{id}", unavailable.getId()))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(get("/api/offers/jobs/{id}", supportWithoutMatchingOffer.getId()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/offers/jobs/{id}", Long.MAX_VALUE))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void detalheDeVagaRejeitaIdentificadoresInvalidos() throws Exception {
+        mockMvc.perform(get("/api/offers/jobs/{id}", 0))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/offers/jobs/{id}", "not-a-number"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -380,6 +442,16 @@ class PublicOfferCatalogIntegrationTest {
 
     private SupportProgram supportProgram() {
         return supportProgram("Canal SUPPORT");
+    }
+
+    private SupportProgram supportWithoutOfferMatch() {
+        int suffix = 0;
+        SupportProgram support;
+        do {
+            support = supportRepository.save(supportProgram(
+                    "Canal SUPPORT separado " + suffix++));
+        } while (offerRepository.existsById(support.getId()));
+        return support;
     }
 
     private SupportProgram supportProgram(String title) {

@@ -40,7 +40,10 @@ public class SecurityConfig {
 				.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/error", "/api/auth/csrf", "/api/auth/login").permitAll()
-				.requestMatchers(HttpMethod.POST, "/api/accounts").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/accounts", "/api/volunteers").permitAll()
+                .requestMatchers("/api/volunteers/me", "/api/support-requests/queue", "/api/support-requests/queue/**")
+                    .hasRole("VOLUNTEER")
+                .requestMatchers("/api/support-requests", "/api/support-requests/**").hasRole("APPLICANT")
 				.requestMatchers("/api/accounts/me").authenticated()
 				.requestMatchers("/api/auth/logout").authenticated()
 				.requestMatchers("/api/offers/mine", "/api/offers/mine/**")

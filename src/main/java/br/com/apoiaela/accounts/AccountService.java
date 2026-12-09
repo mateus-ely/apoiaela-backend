@@ -32,6 +32,18 @@ public class AccountService implements UserDetailsService {
 
     @Transactional
     public AccountResponseDTO register(AccountRegistrationRequest request) {
+        if (request.accountType() == AccountType.VOLUNTEER) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use volunteer registration");
+        }
+        return createAccount(request);
+    }
+
+    @Transactional
+    public AccountResponseDTO registerVolunteer(String name, String email, String password) {
+        return createAccount(new AccountRegistrationRequest(name, null, email, password, AccountType.VOLUNTEER));
+    }
+
+    private AccountResponseDTO createAccount(AccountRegistrationRequest request) {
         if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long");
         }

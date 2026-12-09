@@ -5,8 +5,6 @@ import br.com.apoiaela.accounts.AccountPrincipal;
 import br.com.apoiaela.accounts.AccountService;
 import br.com.apoiaela.accounts.enums.AccountType;
 import br.com.apoiaela.config.SecurityConfig;
-import br.com.apoiaela.offers.dto.OwnerOfferDTO;
-import br.com.apoiaela.offers.enums.OfferStatus;
 import br.com.apoiaela.offers.enums.OfferType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +16,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -26,7 +23,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(OfferController.class)
@@ -44,13 +40,13 @@ class OfferControllerTest {
 
     @Test
     void publicCatalogIsAccessibleWithoutLoginAndEmptyResultsAreAnEmptyArray() throws Exception {
-        when(service.findPublicOffers(null, null, null)).thenReturn(List.of());
+        when(service.findPublicOffers(OfferType.JOB, null, null)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/offers"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
 
-        verify(service).findPublicOffers(null, null, null);
+        verify(service).findPublicOffers(OfferType.JOB, null, null);
     }
 
     @Test
@@ -75,13 +71,8 @@ class OfferControllerTest {
     }
 
     @Test
-    void authenticatedOffererCanSubmitAServiceAndReceivesPendingStatus() throws Exception {
+    void serviceSubmissionIsUnavailable() throws Exception {
         Account account = account();
-        when(service.submit(any(), any())).thenReturn(
-                new OwnerOfferDTO(2L, OfferType.SERVICE, true, false,
-                        OfferStatus.PENDING, 1, "Legal support", null)
-        );
-
         mockMvc.perform(post("/api/offers")
                         .with(user(new AccountPrincipal(account)))
                         .with(csrf())
@@ -92,9 +83,7 @@ class OfferControllerTest {
                                  "city":"Canoas", "state":"RS", "modality":"IN_PERSON",
                                  "contactType":"WHATSAPP", "contactValue":"+5551999999999"}
                                 """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("PENDING"))
-                .andExpect(jsonPath("$.offerType").value("SERVICE"));
+                .andExpect(status().isBadRequest());
     }
 
     @Test

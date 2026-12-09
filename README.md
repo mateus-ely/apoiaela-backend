@@ -48,7 +48,7 @@ DB_URL=jdbc:postgresql://banco-aqui
 DB_USERNAME=usario-aqui
 DB_PASSWORD=replace-with-your-database-password
 JWT_SECRET=coloque-uma-jwt-aleatoria
-CORS_ALLOWED_ORIGINS=
+CORS_ALLOWED_ORIGINS=http://localhost:5173
 ```
 
 No painel do Supabase, clique em **Connect** para ver os dados de conexão. Use a **Direct connection** ou, se a sua rede não tiver IPv6, o **Session pooler**. A URL do `.env` precisa começar com `jdbc:postgresql://`.

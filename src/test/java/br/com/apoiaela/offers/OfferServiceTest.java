@@ -39,37 +39,24 @@ class OfferServiceTest {
     private OfferService service;
 
     @Test
-    void newServiceIsSavedAsPendingAndKeepsServiceTypeSeparate() {
-        Account account = account(AccountType.PROFESSIONAL);
-        when(accountRepository.findById(7L)).thenReturn(Optional.of(account));
-        when(offerRepository.save(any(Offer.class))).thenAnswer(invocation -> {
-            Offer offer = invocation.getArgument(0);
-            offer.setId(21L);
-            return offer;
-        });
-        when(versionRepository.save(any(OfferVersion.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    void professionalCannotSubmitServiceThroughTheOfferService() {
+        Account professional = account(AccountType.PROFESSIONAL);
 
-        var created = service.submit(serviceRequest(OfferType.SERVICE), new AccountPrincipal(account));
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service.submit(offerRequest(OfferType.SERVICE), new AccountPrincipal(professional)));
 
-        assertEquals(21L, created.id());
-        assertEquals(OfferType.SERVICE, created.offerType());
-        assertEquals(OfferStatus.PENDING, created.status());
-        assertEquals(1, created.versionNumber());
-        ArgumentCaptor<OfferVersion> versionCaptor = ArgumentCaptor.forClass(OfferVersion.class);
-        verify(versionRepository).save(versionCaptor.capture());
-        assertEquals(OfferType.SERVICE, versionCaptor.getValue().getOffer().getOfferType());
-        assertEquals("WA", versionCaptor.getValue().getState());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Service publication is unavailable", exception.getReason());
+        verifyNoInteractions(accountRepository, offerRepository, versionRepository);
     }
 
     @Test
-    void companyCannotSubmitService() {
-        Account company = account(AccountType.COMPANY);
-        when(accountRepository.findById(7L)).thenReturn(Optional.of(company));
-
+    void serviceEditIsRejectedBeforeLookingUpTheOffer() {
         var exception = assertThrows(ResponseStatusException.class,
-                () -> service.submit(serviceRequest(OfferType.SERVICE), new AccountPrincipal(company)));
+                () -> service.edit(21L, offerRequest(OfferType.SERVICE), 7L));
 
-        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Service publication is unavailable", exception.getReason());
         verifyNoInteractions(offerRepository, versionRepository);
     }
 
@@ -84,7 +71,7 @@ class OfferServiceTest {
         });
         when(versionRepository.save(any(OfferVersion.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var created = service.submit(serviceRequest(OfferType.JOB), new AccountPrincipal(company));
+        var created = service.submit(offerRequest(OfferType.JOB), new AccountPrincipal(company));
 
         assertEquals(23L, created.id());
         assertEquals(OfferType.JOB, created.offerType());
@@ -97,7 +84,7 @@ class OfferServiceTest {
         when(accountRepository.findById(7L)).thenReturn(Optional.of(admin));
 
         var exception = assertThrows(ResponseStatusException.class,
-                () -> service.submit(serviceRequest(OfferType.SERVICE), new AccountPrincipal(admin)));
+                () -> service.submit(offerRequest(OfferType.JOB), new AccountPrincipal(admin)));
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
         verifyNoInteractions(offerRepository, versionRepository);
@@ -122,7 +109,7 @@ class OfferServiceTest {
 
     @Test
     void remoteOfferMayOmitCityAndState() {
-        Account account = account(AccountType.NGO);
+        Account account = account(AccountType.COMPANY);
         when(accountRepository.findById(7L)).thenReturn(Optional.of(account));
         when(offerRepository.save(any(Offer.class))).thenAnswer(invocation -> {
             Offer offer = invocation.getArgument(0);
@@ -132,8 +119,8 @@ class OfferServiceTest {
         when(versionRepository.save(any(OfferVersion.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OfferSubmissionRequest remote = new OfferSubmissionRequest(
-                OfferType.SERVICE, Category.LEGAL, "Remote help", "Description", null, null,
-                Modality.REMOTE, null, null, null, ContactType.EMAIL, "contact@example.org", false
+                OfferType.JOB, Category.EMPLOYMENT, "Remote vacancy", "Description", null, null,
+                Modality.REMOTE, null, "Requirements", null, ContactType.EMAIL, "contact@example.org", false
         );
         var created = service.submit(remote, new AccountPrincipal(account));
 
@@ -146,11 +133,11 @@ class OfferServiceTest {
 
     @Test
     void editIsOwnerScopedAndCanHidePublishedVersionWhileReviewing() {
-        Account account = account(AccountType.NGO);
+        Account account = account(AccountType.COMPANY);
         Offer offer = new Offer();
         offer.setId(30L);
         offer.setAccount(account);
-        offer.setOfferType(OfferType.SERVICE);
+        offer.setOfferType(OfferType.JOB);
         offer.setActive(true);
         when(offerRepository.findById(30L)).thenReturn(Optional.of(offer));
         when(versionRepository.findByOffer_IdAndStatus(30L, OfferStatus.PENDING)).thenReturn(List.of());
@@ -161,8 +148,8 @@ class OfferServiceTest {
         when(versionRepository.save(any(OfferVersion.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OfferSubmissionRequest edit = new OfferSubmissionRequest(
-                OfferType.SERVICE, Category.LEGAL, "Updated", "Description", "Canoas", "RS",
-                Modality.IN_PERSON, null, null, null, ContactType.EMAIL, "contact@example.org", true
+                OfferType.JOB, Category.EMPLOYMENT, "Updated", "Description", "Canoas", "RS",
+                Modality.IN_PERSON, null, "Requirements", null, ContactType.EMAIL, "contact@example.org", true
         );
         var response = service.edit(30L, edit, 7L);
 
@@ -173,17 +160,17 @@ class OfferServiceTest {
 
     @Test
     void editDoesNotAllowAnotherAccountToChangeAnOffer() {
-        Account owner = account(AccountType.NGO);
+        Account owner = account(AccountType.COMPANY);
         owner.setId(8L);
         Offer offer = new Offer();
         offer.setId(31L);
         offer.setAccount(owner);
-        offer.setOfferType(OfferType.SERVICE);
+        offer.setOfferType(OfferType.JOB);
         offer.setActive(true);
         when(offerRepository.findById(31L)).thenReturn(Optional.of(offer));
 
         var exception = assertThrows(ResponseStatusException.class,
-                () -> service.edit(31L, serviceRequest(OfferType.SERVICE), 7L));
+                () -> service.edit(31L, offerRequest(OfferType.JOB), 7L));
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
         verify(offerRepository, never()).save(any());
@@ -211,72 +198,45 @@ class OfferServiceTest {
 
     @Test
     void pendingVersionPreventsASecondConcurrentEdit() {
-        Account account = account(AccountType.NGO);
+        Account account = account(AccountType.COMPANY);
         Offer offer = new Offer();
         offer.setId(30L);
         offer.setAccount(account);
-        offer.setOfferType(OfferType.SERVICE);
+        offer.setOfferType(OfferType.JOB);
         offer.setActive(true);
         when(offerRepository.findById(30L)).thenReturn(Optional.of(offer));
         when(versionRepository.findByOffer_IdAndStatus(30L, OfferStatus.PENDING))
                 .thenReturn(List.of(new OfferVersion()));
 
         var exception = assertThrows(ResponseStatusException.class,
-                () -> service.edit(30L, serviceRequest(OfferType.SERVICE), 7L));
+                () -> service.edit(30L, offerRequest(OfferType.JOB), 7L));
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
     }
 
     @Test
     void emptyPublicCatalogReturnsEmptyListAndHiddenOfferIsNotFound() {
-        when(offerRepository.findPublicOffers(null, null, null, OfferStatus.APPROVED)).thenReturn(List.of());
+        when(offerRepository.findPublicOffers(OfferType.JOB, null, null, OfferStatus.APPROVED)).thenReturn(List.of());
         assertTrue(service.findPublicOffers(null, null, " ").isEmpty());
 
-        when(offerRepository.findPublicById(999L, null, OfferStatus.APPROVED)).thenReturn(Optional.empty());
+        when(offerRepository.findPublicById(999L, OfferType.JOB, OfferStatus.APPROVED)).thenReturn(Optional.empty());
         var exception = assertThrows(ResponseStatusException.class, () -> service.findPublicById(999L));
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
     }
 
     @Test
-    void publicServiceDetailsRejectNonPositiveIds() {
-        var exception = assertThrows(
-                ResponseStatusException.class,
-                () -> service.findPublicServiceById(0L)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+    void serviceFilterReturnsAnEmptyListWithoutQueryingOffers() {
+        assertTrue(service.findPublicOffers(OfferType.SERVICE, Category.LEGAL, "Canoas").isEmpty());
         verifyNoInteractions(offerRepository);
     }
 
     @Test
-    void publicServiceDetailsRequireServiceTypeAndApprovedPublication() {
-        Account provider = account(AccountType.PROFESSIONAL);
-        Offer offer = new Offer();
-        offer.setId(42L);
-        offer.setAccount(provider);
-        offer.setOfferType(OfferType.SERVICE);
+    void publicServiceDetailsAreUnavailableWithoutQueryingOffers() {
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> service.findPublicServiceById(42L));
 
-        OfferVersion version = new OfferVersion();
-        version.setCategory(Category.LEGAL);
-        version.setTitle("Legal consultation");
-        version.setDescription("Public service description");
-        version.setCity("Canoas");
-        version.setState("RS");
-        version.setModality(Modality.IN_PERSON);
-        version.setContactType(ContactType.EMAIL);
-        version.setContactValue("contact@example.org");
-        offer.setPublishedVersion(version);
-
-        when(offerRepository.findPublicById(42L, OfferType.SERVICE, OfferStatus.APPROVED))
-                .thenReturn(Optional.of(offer));
-
-        var details = service.findPublicServiceById(42L);
-
-        assertEquals(42L, details.id());
-        assertEquals(OfferType.SERVICE, details.offerType());
-        assertEquals("Legal consultation", details.title());
-        assertEquals("Provider", details.providerName());
-        verify(offerRepository).findPublicById(42L, OfferType.SERVICE, OfferStatus.APPROVED);
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verifyNoInteractions(offerRepository);
     }
 
     @Test
@@ -322,7 +282,7 @@ class OfferServiceTest {
         return account;
     }
 
-    private OfferSubmissionRequest serviceRequest(OfferType type) {
+    private OfferSubmissionRequest offerRequest(OfferType type) {
         return new OfferSubmissionRequest(
                 type, type == OfferType.JOB ? Category.EMPLOYMENT : Category.LEGAL,
                 "Legal support", "Description", "Canoas", "wa", Modality.IN_PERSON,

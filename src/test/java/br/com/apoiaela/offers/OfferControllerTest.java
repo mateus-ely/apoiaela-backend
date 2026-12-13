@@ -5,17 +5,20 @@ import br.com.apoiaela.accounts.AccountPrincipal;
 import br.com.apoiaela.accounts.AccountService;
 import br.com.apoiaela.accounts.enums.AccountType;
 import br.com.apoiaela.config.SecurityConfig;
-import br.com.apoiaela.offers.enums.OfferType;
+import br.com.apoiaela.offers.dto.OfferSubmissionRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -40,13 +43,13 @@ class OfferControllerTest {
 
     @Test
     void publicCatalogIsAccessibleWithoutLoginAndEmptyResultsAreAnEmptyArray() throws Exception {
-        when(service.findPublicOffers(OfferType.JOB, null, null)).thenReturn(List.of());
+        when(service.findPublicOffers(null, null, null)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/offers"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
 
-        verify(service).findPublicOffers(OfferType.JOB, null, null);
+        verify(service).findPublicOffers(null, null, null);
     }
 
     @Test
@@ -73,6 +76,9 @@ class OfferControllerTest {
     @Test
     void serviceSubmissionIsUnavailable() throws Exception {
         Account account = account();
+        when(service.submit(any(OfferSubmissionRequest.class), any(AccountPrincipal.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Service publication is unavailable"));
+
         mockMvc.perform(post("/api/offers")
                         .with(user(new AccountPrincipal(account)))
                         .with(csrf())

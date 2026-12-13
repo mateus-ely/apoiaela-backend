@@ -42,8 +42,11 @@ public class OfferService {
     }
 
     public List<OfferSummaryDTO> findPublicOffers(OfferType type, Category category, String city) {
+        if (type == OfferType.SERVICE) {
+            return List.of();
+        }
         return offerRepository.findPublicOffers(
-                        type, category, normalizeOptional(city), OfferStatus.APPROVED
+                        OfferType.JOB, category, normalizeOptional(city), OfferStatus.APPROVED
                 )
                 .stream()
                 .map(this::toSummaryDTO)
@@ -51,26 +54,20 @@ public class OfferService {
     }
 
     public OfferResponseDTO findPublicById(Long id) {
-        Offer offer = offerRepository.findPublicById(id, null, OfferStatus.APPROVED)
-                .orElseThrow(() -> notFound("Offer not found"));
-        return toResponseDTO(offer);
+        return findPublicJobById(id);
     }
 
     public OfferResponseDTO findPublicServiceById(Long id) {
-        return findPublicByType(id, OfferType.SERVICE, "Service not found");
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
     public OfferResponseDTO findPublicJobById(Long id) {
-        return findPublicByType(id, OfferType.JOB, "Vacancy not found");
-    }
-
-    private OfferResponseDTO findPublicByType(Long id, OfferType type, String notFoundMessage) {
         if (id == null || id < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer id must be positive");
         }
-        Offer typedOffer = offerRepository.findPublicById(id, type, OfferStatus.APPROVED)
-                .orElseThrow(() -> notFound(notFoundMessage));
-        return toResponseDTO(typedOffer);
+        Offer job = offerRepository.findPublicById(id, OfferType.JOB, OfferStatus.APPROVED)
+                .orElseThrow(() -> notFound("Vacancy not found"));
+        return toResponseDTO(job);
     }
 
     public List<OwnerOfferDTO> findMine(Long accountId) {
@@ -82,10 +79,11 @@ public class OfferService {
 
     @Transactional
     public OwnerOfferDTO submit(OfferSubmissionRequest request, AccountPrincipal principal) {
+        requireJob(request);
         Account account = accountRepository.findById(principal.getId())
                 .filter(found -> Boolean.TRUE.equals(found.getActive()))
                 .orElseThrow(() -> notFound("Account not found"));
-        validateForAccount(request, account.getAccountType(), null);
+        validateJob(request, account.getAccountType());
 
         Offer offer = new Offer();
         offer.setAccount(account);
@@ -101,6 +99,7 @@ public class OfferService {
 
     @Transactional
     public OwnerOfferDTO edit(Long offerId, OfferSubmissionRequest request, Long accountId) {
+        requireJob(request);
         Offer offer = offerRepository.findById(offerId)
                 .filter(found -> found.getAccount().getId().equals(accountId))
                 .filter(found -> Boolean.TRUE.equals(found.getActive()))
@@ -109,7 +108,7 @@ public class OfferService {
         if (request.offerType() != offer.getOfferType()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer type cannot be changed");
         }
-        validateForAccount(request, offer.getAccount().getAccountType(), offer.getOfferType());
+        validateJob(request, offer.getAccount().getAccountType());
 
         List<OfferVersion> pending = versionRepository.findByOffer_IdAndStatus(
                 offerId, OfferStatus.PENDING
@@ -138,20 +137,15 @@ public class OfferService {
         offerRepository.save(offer);
     }
 
-    private void validateForAccount(
-            OfferSubmissionRequest request,
-            AccountType accountType,
-            OfferType existingType
-    ) {
-        if (request.offerType() == OfferType.SERVICE
-                && accountType != AccountType.PROFESSIONAL && accountType != AccountType.NGO) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only professionals and NGOs can submit services");
+    private void requireJob(OfferSubmissionRequest request) {
+        if (request.offerType() != OfferType.JOB) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Service publication is unavailable");
         }
-        if (request.offerType() == OfferType.JOB && accountType != AccountType.COMPANY) {
+    }
+
+    private void validateJob(OfferSubmissionRequest request, AccountType accountType) {
+        if (accountType != AccountType.COMPANY) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only companies can submit job vacancies");
-        }
-        if (existingType != null && request.offerType() != existingType) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer type cannot be changed");
         }
 
         boolean hasCity = !isBlank(request.city());
@@ -164,13 +158,11 @@ public class OfferService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "City and state are required for this modality");
         }
 
-        if (request.offerType() == OfferType.JOB) {
-            if (isBlank(request.requirements())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Job requirements are required");
-            }
-            if (request.contactType() != ContactType.EMAIL && request.contactType() != ContactType.WEBSITE) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Job applications require an email or link");
-            }
+        if (isBlank(request.requirements())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Job requirements are required");
+        }
+        if (request.contactType() != ContactType.EMAIL && request.contactType() != ContactType.WEBSITE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Job applications require an email or link");
         }
 
         validateContact(request.contactType(), request.contactValue());

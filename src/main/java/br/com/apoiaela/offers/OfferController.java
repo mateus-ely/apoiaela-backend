@@ -10,7 +10,6 @@ import br.com.apoiaela.shared.enums.Category;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,7 +39,7 @@ public class OfferController {
             @RequestParam(required = false) Category category,
             @RequestParam(required = false) String city
     ) {
-        return type == OfferType.SERVICE ? List.of() : service.findPublicOffers(OfferType.JOB, category, city);
+        return service.findPublicOffers(type, category, city);
     }
 
     @GetMapping("/mine")
@@ -50,12 +49,12 @@ public class OfferController {
 
     @GetMapping("/{id}")
     public OfferResponseDTO findPublicById(@PathVariable Long id) {
-        return service.findPublicJobById(id);
+        return service.findPublicById(id);
     }
 
     @GetMapping("/services/{id}")
     public OfferResponseDTO findPublicServiceById(@PathVariable Long id) {
-        throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return service.findPublicServiceById(id);
     }
 
     @GetMapping("/jobs/{id}")
@@ -68,7 +67,6 @@ public class OfferController {
             @Valid @RequestBody OfferSubmissionRequest request,
             @AuthenticationPrincipal AccountPrincipal principal
     ) {
-        requireJob(request);
         OwnerOfferDTO created = service.submit(request, principal);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -79,14 +77,7 @@ public class OfferController {
             @Valid @RequestBody OfferSubmissionRequest request,
             @AuthenticationPrincipal AccountPrincipal principal
     ) {
-        requireJob(request);
         return service.edit(id, request, principal.getId());
-    }
-
-    private static void requireJob(OfferSubmissionRequest request) {
-        if (request.offerType() != OfferType.JOB) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Service publication is unavailable");
-        }
     }
 
     @DeleteMapping("/{id}")

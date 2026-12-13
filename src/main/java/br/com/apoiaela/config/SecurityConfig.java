@@ -2,7 +2,7 @@ package br.com.apoiaela.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -17,9 +17,11 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import br.com.apoiaela.accounts.AccountService;
 
 @Configuration
+@Import(CorsConfig.class)
 public class SecurityConfig {
 
 	@Bean
@@ -30,11 +32,12 @@ public class SecurityConfig {
 	@Bean
 	public SecurityFilterChain securityFilterChain(
 			HttpSecurity http,
-			SecurityContextRepository securityContextRepository
+			SecurityContextRepository securityContextRepository,
+			UrlBasedCorsConfigurationSource corsConfigurationSource
 	) throws Exception {
 		http
 			.csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
-			.cors(Customizer.withDefaults())
+				.cors(cors -> cors.configurationSource(corsConfigurationSource))
 			.securityContext(context -> context.securityContextRepository(securityContextRepository))
 			.exceptionHandling(errors -> errors
 				.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
